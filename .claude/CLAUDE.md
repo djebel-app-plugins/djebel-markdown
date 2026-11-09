@@ -29,17 +29,6 @@ Converts markdown to HTML and parses YAML frontmatter from content files. Built 
 - Automatically extracts H1 (`# Title`) from content body
 - Removes the H1 from body to prevent duplication when theme renders it separately
 
-### 5. Content Linking
-Special syntax for linking between content items:
-
-```markdown
-(@dj:abc123def456)              <- Auto-titled (uses target's title)
-[](@dj:abc123def456)            <- Auto-titled (empty brackets)
-[Custom Text](@dj:abc123def456) <- Custom link text
-```
-
-Hash must be 10-15 alphanumeric characters. Resolved via `app.plugins.markdown.resolve_content_reference` hook.
-
 ## Filter Hooks
 
 | Hook | Description |
@@ -52,7 +41,6 @@ Hash must be 10-15 alphanumeric characters. Resolved via `app.plugins.markdown.r
 | `app.plugins.markdown.parser_init_obj` | Customize Parsedown instance |
 | `app.plugins.markdown.parse_front_matter_buff_size` | Override buffer size |
 | `app.plugins.markdown.parse_front_matter_title` | Process extracted titles |
-| `app.plugins.markdown.resolve_content_reference` | Resolve `(@dj:hash)` links |
 
 ## Parsedown Configuration
 

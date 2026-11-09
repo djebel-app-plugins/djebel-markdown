@@ -65,7 +65,7 @@ publish_date: 2026-02-24 10:00:00
 
 ### Hash / ID Field
 
-The hash uniquely identifies content for URL generation and cross-linking. It can also appear as `hash_id` or `id` in frontmatter (checked in that order).
+The hash uniquely identifies content for URL generation. It can also appear as `hash_id` or `id` in frontmatter (checked in that order).
 
 Generate a new hash:
 ```bash
@@ -100,7 +100,7 @@ Every plugin needs a `plugin.php` file in its directory.
 
 ## Registering Hooks
 
-Use hooks to extend the framework. See (@dj:abc123def456) for the hooks reference.
+Use hooks to extend the framework. See the [hooks reference](/blog/hooks-reference-dj-abc123def456).
 
 ---
 
@@ -139,25 +139,6 @@ Djebel is a lightweight PHP framework designed for building web applications.
 - Markdown support
 - Multi-language support
 ```
-
-## Content Linking
-
-Link to other content items using the `(@dj:hash_id)` syntax. The hash must be 10-15 alphanumeric characters.
-
-### Three Link Forms
-
-```markdown
-# 1. Bare - auto-uses target's title as link text
-Check out (@dj:abc123def456)
-
-# 2. Empty brackets - also auto-titled
-See also [](@dj:abc123def456)
-
-# 3. Custom text
-Read the [Getting Started Guide](@dj:abc123def456)
-```
-
-These are processed before markdown conversion. The plugin resolves the hash to a URL and title via the `app.plugins.markdown.resolve_content_reference` hook (handled by `djebel-static-content`).
 
 ## Safe Mode
 
