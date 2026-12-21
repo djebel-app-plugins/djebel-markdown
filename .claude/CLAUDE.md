@@ -41,6 +41,7 @@ Converts markdown to HTML and parses YAML frontmatter from content files. Built 
 | `app.plugins.markdown.parser_init_obj` | Customize Parsedown instance |
 | `app.plugins.markdown.parse_front_matter_buff_size` | Override buffer size |
 | `app.plugins.markdown.parse_front_matter_title` | Process extracted titles |
+| `app.plugin.markdown.is_markdown` | Whether a page's content gets converted |
 
 ## Parsedown Configuration
 

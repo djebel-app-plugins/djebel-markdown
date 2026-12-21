@@ -11,6 +11,8 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
 {
     private $plugin_obj;
     private $test_dir;
+    private $hook_calls = [];
+    private $hook_returns = null;
 
     protected function setUp(): void
     {
@@ -199,8 +201,8 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
     }
 
     /**
-     * processMarkdown() strips a front matter block when handed a whole file, but a
-     * leading list bullet is not a delimiter so it must survive.
+     * Pins that a list at the start of a whole file is not taken for a front matter block: every
+     * item survives the conversion.
      */
     public function testProcessMarkdownKeepsAListThatPrecedesAHorizontalRule()
     {
@@ -224,5 +226,81 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
         $html = $this->plugin_obj->processMarkdown("<script>alert(1)</script>\n");
 
         $this->assertStringNotContainsString('<script>', $html);
+    }
+
+    // ---------------------------------------------------------------- hooks
+
+    /**
+     * The listener of the hook tests: it keeps what it was given and returns what the test put there.
+     */
+    public function recordHook($cur_val, $ctx = [])
+    {
+        $this->hook_calls[] = [ 'val' => $cur_val, 'ctx' => $ctx, ];
+
+        return $this->hook_returns;
+    }
+
+    /**
+     * Runs one page's content through filterPageContent() with a listener on is_markdown.
+     * @param array $params content, ctx (optional), returns
+     * @return Dj_App_Result success once the listener came off; output: the page content,
+     *         hook_calls: what the listener was given, each call with its val and ctx
+     */
+    private function filterWithListener($params)
+    {
+        $res_obj = new Dj_App_Result();
+        $page_ctx = empty($params['ctx']) ? [] : $params['ctx'];
+        $this->hook_calls = [];
+        $this->hook_returns = $params['returns'];
+        Dj_App_Hooks::addFilter('app.plugin.markdown.is_markdown', [$this, 'recordHook']);
+
+        try {
+            $res_obj->output = $this->plugin_obj->filterPageContent($params['content'], $page_ctx);
+        } finally {
+            $is_listener_removed = Dj_App_Hooks::removeFilter('app.plugin.markdown.is_markdown', [$this, 'recordHook']);
+        }
+
+        $res_obj->hook_calls = $this->hook_calls;
+        $res_obj->status($is_listener_removed);
+
+        return $res_obj;
+    }
+
+    /**
+     * Pins the filter over whether a page is markdown: the listener turns it on and off, sees the
+     * content and the page's context, and a listener that forgot its return leaves the plugin's
+     * answer, so a markdown page never shows as raw text. Content that starts with a tag is HTML and
+     * never reaches the listener.
+     */
+    public function testIsMarkdownCanBeFiltered()
+    {
+        $filter_params = [ 'content' => 'Само текст', 'ctx' => [ 'ext' => 'txt', ], 'returns' => true, ];
+        $filter_res_obj = $this->filterWithListener($filter_params);
+        $hook_call = $filter_res_obj->hook_calls[0];
+
+        $this->assertTrue($filter_res_obj->isSuccess());
+        $this->assertSame('<p>Само текст</p>', $filter_res_obj->output, 'the listener turns it on');
+        $this->assertFalse($hook_call['val'], 'the plugin itself would leave it');
+        $this->assertSame('Само текст', $hook_call['ctx']['content']);
+        $this->assertSame('txt', $hook_call['ctx']['ext']);
+
+        $filter_params = [ 'content' => "# Заглавие\n", 'ctx' => [ 'ext' => 'md', ], 'returns' => false, ];
+        $filter_res_obj = $this->filterWithListener($filter_params);
+
+        $this->assertTrue($filter_res_obj->isSuccess());
+        $this->assertSame("# Заглавие\n", $filter_res_obj->output, 'the listener turns it off');
+
+        $filter_params['returns'] = null;
+        $filter_res_obj = $this->filterWithListener($filter_params);
+
+        $this->assertTrue($filter_res_obj->isSuccess());
+        $this->assertSame('<h1>Заглавие</h1>', $filter_res_obj->output, 'no answer keeps the plugin\'s');
+
+        $filter_params = [ 'content' => '<p>Готово</p>', 'returns' => true, ];
+        $filter_res_obj = $this->filterWithListener($filter_params);
+
+        $this->assertTrue($filter_res_obj->isSuccess());
+        $this->assertSame('<p>Готово</p>', $filter_res_obj->output);
+        $this->assertEmpty($filter_res_obj->hook_calls, 'HTML never reaches the listener');
     }
 }

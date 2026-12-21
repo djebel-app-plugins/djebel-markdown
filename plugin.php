@@ -111,7 +111,10 @@ class Djebel_App_Plugin_Markdown {
 
     /**
      * Filter page content - convert markdown if ext is 'md' or starts with ---
-     * Hooks into app.page.content with high priority for early processing
+     * Hooks into app.page.content with high priority for early processing. The
+     * app.plugin.markdown.is_markdown filter gets the plugin's answer, with the content in the
+     * context. Content that starts with a tag is HTML and never reaches it, since converting it
+     * would escape the page's own markup.
      *
      * @param string $content
      * @param array $ctx
@@ -140,6 +143,15 @@ class Djebel_App_Plugin_Markdown {
             } elseif ($first_char === '#') {
                 $is_markdown = true;
             }
+        }
+
+        $markdown_ctx = $ctx;
+        $markdown_ctx['content'] = $content;
+        $is_markdown_answer = Dj_App_Hooks::applyFilter('app.plugin.markdown.is_markdown', $is_markdown, $markdown_ctx);
+
+        // A listener that forgot its return leaves the plugin's own answer, so a page never shows raw markdown
+        if (!is_null($is_markdown_answer)) {
+            $is_markdown = $is_markdown_answer;
         }
 
         if (!$is_markdown) {
@@ -219,7 +231,7 @@ class Djebel_App_Plugin_Markdown {
             // leading '-' matched a list bullet, and the scan below then treated the next
             // --- (a horizontal rule) as the closing delimiter — silently swallowing every
             // line before it as if it were metadata.
-            $has_front_matter = $first_char == '-' && strpos($content, $this->frontmatter_delimiter) === 0;
+            $has_front_matter = $first_char == '-' && (strpos($content, $this->frontmatter_delimiter) === 0);
 
             if ($has_front_matter) {
                 $delimiter_len = strlen($this->frontmatter_delimiter);
@@ -374,99 +386,6 @@ class Djebel_App_Plugin_Markdown {
         if (!isset($res_obj->meta) || !is_array($res_obj->meta)) {
             $res_obj->meta = [];
         }
-
-        return $res_obj;
-    }
-
-    /**
-     * Parse markdown file: extract front matter, clean content, and handle title
-     * @param string $content Raw markdown file content
-     * @param array $ctx Context information
-     * @return Dj_App_Result Object with header, meta, and content fields
-     */
-    public function parseMarkdown($content, $ctx = [])
-    {
-        $res_obj = new Dj_App_Result();
-
-        $delimiter_pos = strpos($content, "\n---\n");
-        $delimiter_len = 5;
-
-        if ($delimiter_pos === false) {
-            $delimiter_pos = strpos($content, "\n+++\n");
-        }
-
-        if ($delimiter_pos === false) {
-            $res_obj->header = '';
-            $res_obj->meta = [];
-            $res_obj->content = $content;
-            $res_obj->status(1);
-            return $res_obj;
-        }
-
-        $header = substr($content, 0, $delimiter_pos + $delimiter_len);
-        $meta_result = Dj_App_Util::extractMetaInfo($header);
-
-        if ($meta_result->isError()) {
-            $meta = [];
-        } else {
-            $meta = $meta_result->data();
-        }
-
-        $clean_start = $delimiter_pos + $delimiter_len;
-        $clean_content = substr($content, $clean_start);
-
-        if (empty($meta['title'])) {
-            $content_len = strlen($clean_content);
-
-            if ($content_len > 0) {
-                $first_char = substr($clean_content, 0, 1);
-                $has_newline_hash = strpos($clean_content, "\n#");
-
-                if ($first_char === '#' || $has_newline_hash !== false) {
-                    $search_len = min(200, $content_len);
-                    $search_buffer = substr($clean_content, 0, $search_len);
-
-                    $hash_pos = strpos($search_buffer, "\n#");
-
-                    if ($hash_pos === false) {
-                        if ($first_char === '#') {
-                            $hash_pos = 0;
-                        }
-                    } else {
-                        $hash_pos++;
-                    }
-
-                    if ($hash_pos !== false) {
-                        $line_end = strpos($search_buffer, "\n", $hash_pos);
-
-                        if ($line_end === false) {
-                            $title_line = substr($search_buffer, $hash_pos);
-                            $line_end = strlen($search_buffer);
-                        } else {
-                            $line_len = $line_end - $hash_pos;
-                            $title_line = substr($search_buffer, $hash_pos, $line_len);
-                        }
-
-                        $hash_count = strspn($title_line, '#');
-
-                        if ($hash_count === 1) {
-                            $without_hash = substr($title_line, 1);
-                            $title = ltrim($without_hash);
-                            $meta['title'] = $title;
-
-                            $before = substr($clean_content, 0, $hash_pos);
-                            $after = substr($clean_content, $line_end);
-                            $clean_content = $before . $after;
-                        }
-                    }
-                }
-            }
-        }
-
-        $res_obj->header = $header;
-        $res_obj->meta = $meta;
-        $res_obj->content = $clean_content;
-        $res_obj->status(1);
 
         return $res_obj;
     }

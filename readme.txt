@@ -27,6 +27,11 @@ Fires before Parsedown conversion.
 ### app.plugins.markdown.post_process_content
 Fires after Parsedown conversion, receives HTML output.
 
+### app.plugin.markdown.is_markdown
+Whether a page's content is markdown and gets converted: true for a .md file or content that starts
+with `---` or `#`. `$ctx` is the page's context plus its `content`. Content that starts with a tag
+is HTML and never gets here. A listener that forgets to return leaves the plugin's answer.
+
 ## Requirements
 
 - PHP 7.4+
