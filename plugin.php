@@ -27,9 +27,10 @@ class Djebel_App_Plugin_Markdown {
     private $parser = null;
 
     /**
-     * @desc when we read the frontmatter/header of a markdown we read it partially.
+     * @desc the most a header-only read takes while it looks for the line that closes the front
+     * matter. The read stops at that line, so this only bounds a file that never closes it.
      */
-    private $buffer_size = 2048;
+    private $buffer_size = 65536;
 
     private $frontmatter_delimiter = '---';
 
@@ -194,11 +195,18 @@ class Djebel_App_Plugin_Markdown {
                 }
 
                 $file = $ctx['file'];
+                $read_params = [ 'len_bytes' => $buffer_size, ];
+
+                // A fixed-size header read cut a front matter longer than it short, and the block
+                // then looked never closed.
+                if (!$read_full_content) {
+                    $read_params['until'] = "\n" . $this->frontmatter_delimiter;
+                }
 
                 // Kept in its OWN variable: assigning the file read to $res_obj replaced the
                 // result this method returns, so its success status came from the read rather
                 // than from the parse — and a parse failure could still report success.
-                $read_res = Dj_App_File_Util::readPartially($file, $buffer_size);
+                $read_res = Dj_App_File_Util::readPartially($file, $read_params);
 
                 if ($read_res->isError()) {
                     throw new Dj_App_Exception('Error reading file', [

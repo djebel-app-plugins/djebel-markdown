@@ -17,7 +17,7 @@ Converts markdown to HTML and parses YAML frontmatter from content files. Built 
 ### 2. Frontmatter Parsing
 - Extracts YAML-like metadata from between `---` delimiters at the start of files
 - Returns a `Dj_App_Result` object with `->meta` (parsed fields) and `->content` (body)
-- Default buffer: reads first 2KB for frontmatter (configurable)
+- Reads a file only up to the line that closes its front matter, at most 64 KB (configurable)
 - Can read full file with `$ctx['full'] => true`
 - Filter hook: `app.plugins.markdown.parse_front_matter`
 
@@ -39,7 +39,7 @@ Converts markdown to HTML and parses YAML frontmatter from content files. Built 
 | `app.plugins.markdown.pre_process_content` | Before Parsedown conversion |
 | `app.plugins.markdown.post_process_content` | After Parsedown (receives HTML) |
 | `app.plugins.markdown.parser_init_obj` | Customize Parsedown instance |
-| `app.plugins.markdown.parse_front_matter_buff_size` | Override buffer size |
+| `app.plugins.markdown.parse_front_matter_buff_size` | The most a header-only read takes (64 KB) |
 | `app.plugins.markdown.parse_front_matter_title` | Process extracted titles |
 | `app.plugin.markdown.is_markdown` | Whether a page's content gets converted |
 

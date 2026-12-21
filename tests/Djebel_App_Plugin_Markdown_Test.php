@@ -2,7 +2,8 @@
 /**
  * Unit tests for Djebel_App_Plugin_Markdown. The framework + plugin are loaded by
  * the test bootstrap (see the plugin readme) — this file expects the bootstrap to
- * be done for it and loads nothing.
+ * be done for it and loads nothing. The markdown files it parses are committed in
+ * tests/data/ and read in place.
  */
 
 use PHPUnit\Framework\TestCase;
@@ -10,59 +11,40 @@ use PHPUnit\Framework\TestCase;
 class Djebel_App_Plugin_Markdown_Test extends TestCase
 {
     private $plugin_obj;
-    private $test_dir;
     private $hook_calls = [];
     private $hook_returns = null;
 
     protected function setUp(): void
     {
         $this->plugin_obj = Djebel_App_Plugin_Markdown::getInstance();
-        $this->test_dir = sys_get_temp_dir() . '/djebel_markdown_test_' . uniqid();
-
-        $mkdir_res = Dj_App_File_Util::mkdir($this->test_dir);
-        $this->assertTrue($mkdir_res->isSuccess(), 'Failed to create the test dir');
-    }
-
-    protected function tearDown(): void
-    {
-        $files = glob($this->test_dir . '/*');
-
-        if (!empty($files)) {
-            foreach ($files as $file) {
-                unlink($file);
-            }
-        }
-
-        if (is_dir($this->test_dir)) {
-            rmdir($this->test_dir);
-        }
     }
 
     /**
-     * Writes a fixture file then parses it the way the static content plugin does
-     * (full read, so the body plus the h1 title extraction are both exercised).
-     * @param string $content
+     * Parses one committed fixture the way the static content plugin does: the whole file for a
+     * page, the header alone for a listing.
+     * @param string $fixture_name a file in tests/data/
+     * @param array $extra_opts full: read the whole file (on unless passed as 0)
      * @return Dj_App_Result
      */
-    private function parseFixture($content)
+    private function parseFixture($fixture_name, $extra_opts = [])
     {
-        $file = $this->test_dir . '/fixture.md';
-        $write_res = file_put_contents($file, $content);
-        $this->assertNotFalse($write_res, 'Failed to write the markdown fixture');
+        $is_full = !isset($extra_opts['full']) || !empty($extra_opts['full']);
 
         $ctx = [
-            'file' => $file,
-            'full' => 1,
+            'file' => __DIR__ . '/data/' . $fixture_name,
+            'full' => $is_full,
         ];
 
-        return $this->plugin_obj->parseFrontMatter('', $ctx);
+        $res_obj = $this->plugin_obj->parseFrontMatter('', $ctx);
+
+        return $res_obj;
     }
 
     // ---------------------------------------------------------------- front matter
 
     public function testFrontMatterIsStrippedFromContent()
     {
-        $res_obj = $this->parseFixture("---\ntitle: My Title\nstatus: published\n---\n\nBody text.\n");
+        $res_obj = $this->parseFixture('front_matter_body.md');
 
         $this->assertTrue($res_obj->isSuccess());
         $this->assertEquals('My Title', $res_obj->meta['title']);
@@ -76,7 +58,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
      */
     public function testFileWithoutFrontMatterStillSucceeds()
     {
-        $res_obj = $this->parseFixture("# Plain Heading\n\nBody text.\n");
+        $res_obj = $this->parseFixture('no_front_matter_h1.md');
 
         $this->assertTrue($res_obj->isSuccess());
         $this->assertEquals('Plain Heading', $res_obj->meta['title']);
@@ -85,7 +67,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
 
     public function testPlainTextWithoutFrontMatterSucceeds()
     {
-        $res_obj = $this->parseFixture("Just a sentence.\n");
+        $res_obj = $this->parseFixture('plain_text.md');
 
         $this->assertTrue($res_obj->isSuccess());
         $this->assertEmpty($res_obj->meta['title']);
@@ -98,7 +80,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
      */
     public function testUnclosedFrontMatterIsReportedAsAnError()
     {
-        $res_obj = $this->parseFixture("---\ntitle: Never closed\n\nBody text.\n");
+        $res_obj = $this->parseFixture('unclosed_front_matter.md');
 
         $this->assertFalse($res_obj->isSuccess());
         $this->assertStringContainsString('never closed', $res_obj->msg);
@@ -106,11 +88,63 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
 
     public function testEmptyFrontMatterBlockSucceedsWithNoMeta()
     {
-        $res_obj = $this->parseFixture("---\n---\n\nBody text.\n");
+        $res_obj = $this->parseFixture('empty_front_matter.md');
 
         $this->assertTrue($res_obj->isSuccess());
         $this->assertEmpty($res_obj->meta['title']);
         $this->assertEquals('Body text.', $res_obj->content);
+    }
+
+    // ---------------------------------------------------------------- header-only reads
+
+    /**
+     * Pins the read every listing does: the header alone gives the meta.
+     */
+    public function testHeaderOnlyReadGivesTheMeta()
+    {
+        $header_opts = [ 'full' => 0, ];
+        $res_obj = $this->parseFixture('front_matter_body.md', $header_opts);
+
+        $this->assertTrue($res_obj->isSuccess());
+        $this->assertSame('My Title', $res_obj->meta['title']);
+        $this->assertSame('published', $res_obj->meta['status']);
+    }
+
+    /**
+     * A front matter over 2 KB failed a header-only read as never closed, because the read
+     * stopped at 2 KB and so before the closing line. Pins that both reads get all of it.
+     */
+    public function testFrontMatterOver2KbIsReadWhole()
+    {
+        $header_opts = [ 'full' => 0, ];
+        $header_res_obj = $this->parseFixture('long_front_matter.md', $header_opts);
+
+        $this->assertTrue($header_res_obj->isSuccess(), $header_res_obj->msg);
+        $this->assertStringEndsWith('КРАЙ', $header_res_obj->meta['summary']);
+        $this->assertStringEndsWith('КРАЙ', $header_res_obj->meta['meta_description']);
+
+        $full_res_obj = $this->parseFixture('long_front_matter.md');
+
+        $this->assertTrue($full_res_obj->isSuccess(), $full_res_obj->msg);
+        $this->assertSame('Тялото на поста.', $full_res_obj->content);
+    }
+
+    public function testHeaderOnlyReadOfAnUnclosedBlockIsAnError()
+    {
+        $header_opts = [ 'full' => 0, ];
+        $res_obj = $this->parseFixture('unclosed_front_matter.md', $header_opts);
+
+        $this->assertFalse($res_obj->isSuccess());
+        $this->assertStringContainsString('never closed', $res_obj->msg);
+    }
+
+    public function testHeaderOnlyReadOfAFileWithNoFrontMatterSucceeds()
+    {
+        $header_opts = [ 'full' => 0, ];
+        $res_obj = $this->parseFixture('plain_text.md', $header_opts);
+
+        $this->assertTrue($res_obj->isSuccess());
+        $this->assertEmpty($res_obj->meta['title']);
     }
 
     // ---------------------------------------------------------------- content loss
@@ -122,7 +156,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
      */
     public function testListFollowedByHorizontalRuleKeepsAllContent()
     {
-        $res_obj = $this->parseFixture("- item one\n- item two\n\n---\n\ntrailing paragraph\n");
+        $res_obj = $this->parseFixture('list_then_rule.md');
 
         $this->assertTrue($res_obj->isSuccess());
         $this->assertStringContainsString('item one', $res_obj->content);
@@ -132,7 +166,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
 
     public function testFrontMatterWithListThenHorizontalRuleKeepsAllContent()
     {
-        $res_obj = $this->parseFixture("---\ntitle: T\n---\n\n- item one\n- item two\n\n---\n\ntrailing paragraph\n");
+        $res_obj = $this->parseFixture('front_matter_list_then_rule.md');
 
         $this->assertTrue($res_obj->isSuccess());
         $this->assertEquals('T', $res_obj->meta['title']);
@@ -144,7 +178,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
 
     public function testContentH1OverridesFrontMatterTitle()
     {
-        $res_obj = $this->parseFixture("---\ntitle: From Front Matter\n---\n\n# From Content\n\nBody.\n");
+        $res_obj = $this->parseFixture('h1_overrides_title.md');
 
         $this->assertEquals('From Content', $res_obj->meta['title']);
         $this->assertStringNotContainsString('From Content', $res_obj->content);
@@ -152,7 +186,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
 
     public function testH2IsNotTreatedAsATitle()
     {
-        $res_obj = $this->parseFixture("---\ntitle: Kept\n---\n\n## Subheading\n\nBody.\n");
+        $res_obj = $this->parseFixture('h2_not_title.md');
 
         $this->assertEquals('Kept', $res_obj->meta['title']);
         $this->assertStringContainsString('## Subheading', $res_obj->content);
@@ -165,7 +199,7 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
     public function testVeryLongH1IsNotTruncated()
     {
         $long_title = str_repeat('W', 200) . ' END';
-        $res_obj = $this->parseFixture("---\nstatus: published\n---\n\n# {$long_title}\n\nBody paragraph.\n");
+        $res_obj = $this->parseFixture('long_h1.md');
 
         $this->assertEquals($long_title, $res_obj->meta['title']);
         $this->assertStringNotContainsString('END', $res_obj->content);
@@ -177,14 +211,14 @@ class Djebel_App_Plugin_Markdown_Test extends TestCase
      */
     public function testH1KeepsATrailingHashInTheTitle()
     {
-        $res_obj = $this->parseFixture("---\nstatus: published\n---\n\n# Learn C#\n\nBody.\n");
+        $res_obj = $this->parseFixture('h1_trailing_hash.md');
 
         $this->assertEquals('Learn C#', $res_obj->meta['title']);
     }
 
     public function testCyrillicH1IsNotSplit()
     {
-        $res_obj = $this->parseFixture("---\nstatus: published\n---\n\n# Светослав Маринов\n\nТяло.\n");
+        $res_obj = $this->parseFixture('cyrillic_h1.md');
 
         $this->assertEquals('Светослав Маринов', $res_obj->meta['title']);
         $this->assertNotFalse(mb_check_encoding($res_obj->meta['title'], 'UTF-8'));
