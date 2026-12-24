@@ -1,20 +1,20 @@
 <?php
 /*
-plugin_name: Djebel Markdown
-plugin_uri: https://djebel.com/plugins/djebel-markdown
-description: Provides filters for markdown syntax
-version: 1.0.0
-load_priority:20
-tags: markdown
-stable_version: 1.0.0
-min_php_ver: 5.6
-min_dj_app_ver: 1.0.0
-tested_with_dj_app_ver: 1.0.0
-author_name: Svetoslav Marinov (Slavi)
-company_name: Orbisius
-author_uri: https://orbisius.com
-text_domain: djebel-markdown
-license: gpl2
+dj_plugin_name: Djebel Markdown
+dj_plugin_uri: https://djebel.com/plugins/djebel-markdown
+dj_description: Provides filters for markdown syntax
+dj_version: 1.0.0
+dj_load_priority: 20
+dj_tags: markdown
+dj_stable_version: 1.0.0
+dj_min_php_ver: 5.6
+dj_min_dj_app_ver: 1.0.0
+dj_tested_with_dj_app_ver: 1.0.0
+dj_author_name: Svetoslav Marinov (Slavi)
+dj_company_name: Orbisius
+dj_author_uri: https://orbisius.com
+dj_text_domain: djebel-markdown
+dj_license: gpl2
 */
 
 $obj = Djebel_App_Plugin_Markdown::getInstance();
