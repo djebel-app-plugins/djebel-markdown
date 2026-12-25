@@ -1,20 +1,9 @@
 <?php
 /*
 dj_plugin_name: Djebel Markdown
-dj_plugin_uri: https://djebel.com/plugins/djebel-markdown
 dj_description: Provides filters for markdown syntax
 dj_version: 1.0.0
-dj_load_priority: 20
-dj_tags: markdown
-dj_stable_version: 1.0.0
-dj_min_php_ver: 5.6
-dj_min_dj_app_ver: 1.0.0
-dj_tested_with_dj_app_ver: 1.0.0
-dj_author_name: Svetoslav Marinov (Slavi)
-dj_company_name: Orbisius
-dj_author_uri: https://orbisius.com
-dj_text_domain: djebel-markdown
-dj_license: gpl2
+dj_license: GPL-2.0-or-later
 */
 
 $obj = Djebel_App_Plugin_Markdown::getInstance();
